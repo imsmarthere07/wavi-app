@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.WAVI" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#F7F3E9</item>
+        <item name="android:navigationBarColor">#F7F3E9</item>
+    </style>
+</resources>
