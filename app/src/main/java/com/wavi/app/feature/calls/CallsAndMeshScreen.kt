@@ -1,5 +1,7 @@
 package com.wavi.app.feature.calls
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -7,16 +9,28 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.wavi.app.core.mesh.OfflineMeshManager
 import com.wavi.app.ui.theme.*
 
 @Composable
 fun CallsAndMeshScreen(deviceId: String) {
+    val context = LocalContext.current
+    val meshManager = remember(context) { OfflineMeshManager(context) }
+    var hasPermissions by remember { mutableStateOf(meshManager.hasNearbyPermissions()) }
     var activeCallWith by remember { mutableStateOf<String?>(null) }
     var muted by remember { mutableStateOf(false) }
     var speaker by remember { mutableStateOf(false) }
     var scanningMesh by remember { mutableStateOf(false) }
+
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        hasPermissions = results.values.all { it }
+        if (hasPermissions) scanningMesh = true
+    }
 
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
         item {
@@ -67,17 +81,32 @@ fun CallsAndMeshScreen(deviceId: String) {
                     Text("Offline Mesh Communication (Phase 5)", style = MaterialTheme.typography.titleMedium)
                     Text("Local Node ID: ${deviceId.take(18)}...", style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        "Technical Scope: Offline mesh uses nearby Bluetooth LE / Wi-Fi Direct (~30–100m range) for local text & limited voice. Global calls require Internet or mobile carrier.",
+                        "Nearby Permission Status: ${if (hasPermissions) "Granted" else "Permission Required"}",
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (hasPermissions) MehndiGreenDark else SoftError
+                    )
+                    Text(
+                        "Technical Scope: Offline mesh uses nearby Bluetooth LE / Wi-Fi Direct (~30–100m range) for local text & store-and-forward messages. Global calls require Internet or mobile carrier.",
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Button(
-                        onClick = { scanningMesh = !scanningMesh },
+                        onClick = {
+                            if (!hasPermissions) {
+                                permLauncher.launch(meshManager.requiredPermissions().toTypedArray())
+                            } else {
+                                scanningMesh = !scanningMesh
+                            }
+                        },
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text(if (scanningMesh) "Scanning Nearby WAVI Devices..." else "Discover Nearby Devices")
+                        Text(
+                            if (!hasPermissions) "Grant Nearby Mesh Permissions"
+                            else if (scanningMesh) "Stop Nearby Scan"
+                            else "Discover Nearby Devices"
+                        )
                     }
-                    if (scanningMesh) {
-                        Text("Listening for nearby WAVI peers via BLE / Wi-Fi Direct...", style = MaterialTheme.typography.labelMedium)
+                    if (scanningMesh && hasPermissions) {
+                        Text("Scanning nearby WAVI nodes via Wi-Fi Direct / BLE...", style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
